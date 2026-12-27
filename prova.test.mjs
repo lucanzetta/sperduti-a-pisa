@@ -6,7 +6,7 @@ const B = 'http://localhost:4377', post = async (a, d) => { const r = await fetc
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 async function segui(g) {
   const c = new AbortController(), r = await fetch(`${B}/api/flusso?stanza=${g.codice}&segreto=${g.segreto}`, { signal: c.signal }); g.chiudi = () => c.abort();
-  (async () => { let t = ''; try { for await (const x of r.body.pipeThrough(new TextDecoderStream())) { t += x; const p = t.split('\n\n'); t = p.pop(); for (const m of p) if (m.startsWith('data:')) g.s = JSON.parse(m.slice(5)); } } catch {} })();
+  (async () => { let t = ''; try { for await (const x of r.body.pipeThrough(new TextDecoderStream())) { t += x; const p = t.split('\n\n'); t = p.pop(); for (const m of p) if (m.startsWith('event: sguardo')) g.sguardo = JSON.parse(m.split('data: ')[1]); else if (m.startsWith('data:')) g.s = JSON.parse(m.slice(5)); } } catch {} })();
 }
 test('punteggio', () => { assert.equal(punti(0, 'pisa'), 5000); assert.ok(punti(1000, 'pisa') > punti(3000, 'pisa')); assert.ok(punti(3000, 'dintorni') > punti(3000, 'pisa')); assert.ok(Math.abs(distanza(43.7230, 10.3966, 43.7086, 10.3985) - 1608) < 15); });
 test('partita', async t => {
@@ -34,4 +34,18 @@ test('partita', async t => {
   await segui(a); await pausa(200); assert.equal(a.s.n, 2, 'chi rientra ritrova la partita');
   await Z('avanti', { n: 2 }); await A('rispondi', { n: 3, p: [43.7, 10.4] }); await Z('rispondi', { n: 3, p: [43.7, 10.4] }); await pausa(100); await Z('avanti', { n: 3 }); await pausa(150);
   assert.equal(a.s.fase, 'finale'); assert.equal(a.s.svelati.length, 3); a.chiudi(); b.chiudi();
+});
+
+test('uno gioca, gli altri guardano', async t => {
+  const p = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '4377', GOOGLE_MAPS_KEY: '' } }); t.after(() => p.kill());
+  for (let k = 0; k < 40 && !(await fetch(B + '/salute').catch(() => null)); k++) await pausa(250);
+  const a = await post('crea', { nome: 'Anna', solo: true }); await segui(a); const A = (x, d) => post(x, { stanza: a.codice, segreto: a.segreto, ...d }); await A('inizia');
+  const b = await post('entra', { nome: 'Bea', codice: a.codice }); await segui(b); const Z = (x, d) => post(x, { stanza: a.codice, segreto: b.segreto, ...d }); await pausa(150);
+  assert.equal(b.s.fase, 'gioco'); assert.equal(b.s.giocatori.find(g => g.nome === 'Bea').guarda, true);
+  const v = { n: 1, dove: a.s.vista.gettone, yaw: 90, pitch: 0, fov: 75, p: [43.7, 10.4] };
+  await Z('sguardo', v); await Z('rispondi', { n: 1, p: [43.7, 10.4] }); await pausa(100); assert.equal(b.s.fase, 'gioco', 'chi guarda non può rispondere'); assert.equal(b.sguardo, undefined);
+  assert.equal((await A('sguardo', { ...v, dove: 'inventato' })).stato, 400);
+  await A('sguardo', v); await pausa(100); assert.equal(b.sguardo.yaw, 90); assert.equal(a.sguardo, undefined);
+  await A('rispondi', { n: 1, p: [43.7, 10.4] }); await pausa(100); assert.equal(b.s.fase, 'risultato', 'non si aspetta chi guarda');
+  await A('esci'); await pausa(100); assert.equal(b.s.fase, 'attesa'); assert.equal(b.s.capo, b.id); b.chiudi();
 });

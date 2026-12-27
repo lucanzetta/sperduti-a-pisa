@@ -2,7 +2,14 @@
 
 Gioco multiplayer: ti ritrovi in una strada di Pisa o dintorni, ti guardi intorno e segni sulla mappa dove pensi di essere. Fino a 10 giocatori per stanza, da computer, tablet e telefono.
 
-## Giocare in casa
+## Giocare online
+
+https://sperduti-a-pisa.onrender.com da qualsiasi dispositivo. Dopo una pausa la prima apertura può richiedere circa un minuto.
+
+- **Gioca da solo, subito**: gioca uno solo. Il pulsante giallo in alto condivide il link per chi vuole guardare in diretta.
+- **Crea una stanza per tutti**: tutti contro tutti, con QR e codice.
+
+## Giocare in casa, con questo PC
 
 1. Solo la prima volta: doppio clic su `Abilita-telefoni.cmd` e conferma. Permette agli altri dispositivi della rete locale di collegarsi alla porta 4321. Per annullare: `Abilita-telefoni.cmd togli`.
 2. Doppio clic su `Avvia.cmd`. Il gioco si apre nel browser; la finestra nera deve restare aperta.

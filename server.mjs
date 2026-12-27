@@ -76,6 +76,8 @@ function codiceNuovo() {
   for (;;) { const c = Array.from({ length: 4 }, () => L[randomInt(L.length)]).join(''); if (!stanze.has(c)) return c; }
 }
 const presenti = s => s.giocatori.filter(g => g.flussi.size);
+// Nella partita singola gioca solo chi guida; gli altri guardano in diretta.
+const guarda = (s, g) => s.opz.modo === 'uno' && g.id !== (s.attore ?? s.capo);
 const totale = g => g.storico.reduce((a, r) => a + r.punti, 0);
 
 function gettone(s, i) {
@@ -95,7 +97,7 @@ function stato(s, io) {
   return {
     codice: s.codice, fase: s.fase, opz: s.opz, io: io.id, capo: s.capo, n: s.n, avviso: s.avviso,
     google: !!(CHIAVE || PROVA_GOOGLE),
-    giocatori: s.giocatori.map(g => ({ id: g.id, nome: g.nome, colore: g.colore, online: g.flussi.size > 0, risposto: !!g.risposta, totale: totale(g), storico: svela ? g.storico : undefined })),
+    giocatori: s.giocatori.map(g => ({ id: g.id, nome: g.nome, colore: g.colore, online: g.flussi.size > 0, risposto: !!g.risposta, guarda: guarda(s, g), totale: totale(g), storico: svela ? g.storico : undefined })),
     restano: s.fase === 'gioco' && s.scade ? Math.max(0, s.scade - Date.now()) : null,
     vista: s.fase === 'gioco' && r ? (r.pano ? { tipo: 'google', pano: r.pano, inizio: s.n } : { ...vista(s, r.i), inizio: s.n }) : null,
     miaRisposta: io.risposta, miaBozza: io.bozza,
@@ -110,6 +112,7 @@ function invia(s) {
 function avviaRound(s) {
   s.n++; s.fase = 'gioco'; s.avviso = null; s.round = s.programma[s.n - 1];
   for (const g of s.giocatori) { g.risposta = null; g.bozza = null; }
+  s.sguardo = null;
   clearTimeout(s.timer); s.scade = null;
   if (s.opz.tempo) { s.scade = Date.now() + s.opz.tempo * 1000 + 1500; s.timer = setTimeout(() => chiudiRound(s), s.opz.tempo * 1000 + 1500); }
   invia(s);
@@ -126,8 +129,13 @@ function chiudiRound(s) {
   s.svelati.push({ lat: l.lat, lon: l.lon, comune: comuneDi(l.lat, l.lon, COMUNI)?.nome || '', crediti: r.pano ? null : crediti(l, true) });
   s.fase = 'risultato'; invia(s);
 }
-function forseChiudi(s) { const p = presenti(s); if (s.fase === 'gioco' && p.length && p.every(g => g.risposta)) chiudiRound(s); }
+function forseChiudi(s) { const p = presenti(s).filter(g => !guarda(s, g)); if (s.fase === 'gioco' && p.length && p.every(g => g.risposta)) chiudiRound(s); }
+function mostraSguardo(s, soloA) {
+  if (!s.sguardo || s.fase !== 'gioco') return; const m = `event: sguardo\ndata: ${JSON.stringify(s.sguardo)}\n\n`;
+  if (soloA) return soloA.write(m); for (const g of s.giocatori) if (guarda(s, g)) for (const f of g.flussi) f.write(m);
+}
 function inizia(s) {
+  s.attore = s.opz.modo === 'uno' ? s.capo : null;
   Object.assign(s, { n: 0, svelati: [], programma: [], gettoni: new Map(), perIndice: new Map(), avviso: null });
   for (const g of s.giocatori) g.storico = [];
   s.giocatori = s.giocatori.filter(g => g.flussi.size);
@@ -169,7 +177,7 @@ const azioni = {
   crea(b) {
     if (stanze.size >= MAX_STANZE) throw new Errore(503, 'Troppe stanze aperte, riprova tra poco');
     nomePulito(b.nome);
-    const s = { codice: codiceNuovo(), fase: 'attesa', capo: null, giocatori: [], n: 0, svelati: [], programma: [], gettoni: new Map(), perIndice: new Map(), vivo: Date.now(), opz: { zona: 'pisa', round: 5, tempo: 120, muovi: true, fonte: CHIAVE ? 'google' : 'libere' } };
+    const s = { codice: codiceNuovo(), fase: 'attesa', capo: null, giocatori: [], n: 0, svelati: [], programma: [], gettoni: new Map(), perIndice: new Map(), vivo: Date.now(), opz: { modo: b.solo ? 'uno' : 'tutti', zona: 'pisa', round: 5, tempo: b.solo ? 0 : 120, muovi: true, fonte: CHIAVE ? 'google' : 'libere' } };
     stanze.set(s.codice, s); return entra(s, b.nome);
   },
   entra(b) {
@@ -181,7 +189,7 @@ const soloCapo = f => (s, g, b) => { if (s.capo !== g.id) throw new Errore(403, 
 const inStanza = {
   opzioni: soloCapo((s, g, b) => {
     if (s.fase !== 'attesa') return;
-    s.opz = { zona: scegli(b.zona, ['pisa', 'dintorni'], s.opz.zona), round: scegli(b.round, [3, 5, 10], s.opz.round), tempo: scegli(b.tempo, [0, 30, 60, 120, 180, 300], s.opz.tempo), muovi: typeof b.muovi === 'boolean' ? b.muovi : s.opz.muovi, fonte: scegli(b.fonte, CHIAVE || PROVA_GOOGLE ? ['libere', 'google'] : ['libere'], s.opz.fonte) };
+    s.opz = { modo: scegli(b.modo, ['tutti', 'uno'], s.opz.modo), zona: scegli(b.zona, ['pisa', 'dintorni'], s.opz.zona), round: scegli(b.round, [3, 5, 10], s.opz.round), tempo: scegli(b.tempo, [0, 30, 60, 120, 180, 300], s.opz.tempo), muovi: typeof b.muovi === 'boolean' ? b.muovi : s.opz.muovi, fonte: scegli(b.fonte, CHIAVE || PROVA_GOOGLE ? ['libere', 'google'] : ['libere'], s.opz.fonte) };
     invia(s);
   }),
   inizia: soloCapo(s => { if (s.fase === 'attesa') inizia(s); }),
@@ -197,17 +205,23 @@ const inStanza = {
     if (ok.length < s.opz.round) return annullaRicerca(s);
     s.programma = ok; avviaRound(s);
   }),
-  bozza(s, g, b) { if (s.fase === 'gioco' && b.n === s.n && !g.risposta) g.bozza = coordinate(b.p); },
-  rispondi(s, g, b) { if (s.fase !== 'gioco' || b.n !== s.n || g.risposta) return; g.risposta = coordinate(b.p); forseChiudi(s); if (s.fase === 'gioco') invia(s); },
+  bozza(s, g, b) { if (s.fase === 'gioco' && b.n === s.n && !g.risposta && !guarda(s, g)) g.bozza = coordinate(b.p); },
+  sguardo(s, g, b) {
+    if (s.fase !== 'gioco' || b.n !== s.n || s.opz.modo !== 'uno' || guarda(s, g)) return;
+    if (![b.yaw, b.pitch, b.fov].every(Number.isFinite) || typeof b.dove !== 'string' || b.dove.length > 200 || !(s.round.pano || s.gettoni.has(b.dove))) throw new Errore(400, 'Sguardo non valido');
+    s.sguardo = { n: s.n, dove: b.dove, yaw: b.yaw, pitch: b.pitch, fov: b.fov, p: b.p ? coordinate(b.p) : null }; mostraSguardo(s);
+  },
+  rispondi(s, g, b) { if (guarda(s, g) || s.fase !== 'gioco' || b.n !== s.n || g.risposta) return; g.risposta = coordinate(b.p); forseChiudi(s); if (s.fase === 'gioco') invia(s); },
   chiudi: soloCapo((s, g, b) => { if (b.n === s.n) chiudiRound(s); }),
   avanti: soloCapo((s, g, b) => { if (s.fase !== 'risultato' || b.n !== s.n) return; if (s.n >= s.programma.length) { s.fase = 'finale'; invia(s); } else avviaRound(s); }),
-  rivincita: soloCapo(s => { if (s.fase !== 'finale') return; s.fase = 'attesa'; s.n = 0; s.svelati = []; for (const g of s.giocatori) g.storico = []; invia(s); }),
+  rivincita: soloCapo(s => { if (s.fase !== 'finale') return; s.fase = 'attesa'; s.attore = null; s.n = 0; s.svelati = []; for (const g of s.giocatori) g.storico = []; invia(s); }),
   esci(s, g) {
     for (const f of g.flussi) f.end();
     s.giocatori = s.giocatori.filter(x => x !== g);
     if (!s.giocatori.length) { clearTimeout(s.timer); stanze.delete(s.codice); return; }
     if (s.capo === g.id) s.capo = (presenti(s)[0] || s.giocatori[0]).id;
     if (s.fase === 'ricerca') return annullaRicerca(s);
+    if (s.attore === g.id) { clearTimeout(s.timer); Object.assign(s, { fase: 'attesa', attore: null, n: 0, svelati: [], avviso: `${g.nome} ha lasciato la partita.` }); for (const x of s.giocatori) x.storico = []; return invia(s); }
     forseChiudi(s); invia(s);
   }
 };
@@ -245,7 +259,7 @@ const server = http.createServer(async (q, r) => {
     if (p === '/api/flusso') {
       const [s, g] = chi(u.searchParams.get('stanza'), u.searchParams.get('segreto'));
       r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
-      r.write('retry: 1500\n\n'); g.flussi.add(r); invia(s);
+      r.write('retry: 1500\n\n'); g.flussi.add(r); if (s.attore === g.id) s.capo = g.id; invia(s); if (guarda(s, g)) mostraSguardo(s, r);
       return q.on('close', () => {
         g.flussi.delete(r); if (!s.giocatori.includes(g)) return;
         setTimeout(() => { // un cambio di rete non deve far perdere il comando o chiudere il round

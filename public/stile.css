@@ -61,3 +61,7 @@ header{flex-wrap:wrap}#bussola{flex-basis:100%;height:30px;position:relative;ove
 #chiudiRound{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%)}
 #pannello .punteggio{color:var(--arno)}.barra i{transition:width .9s}
 @media(max-width:760px){#bussola{max-width:none;margin:0}#chiudiRound{bottom:74px}}
+
+#solo+#crea{width:100%;margin-top:10px}[hidden]{display:none!important}
+#faiGuardare{pointer-events:auto;min-height:0;background:var(--giallo);color:#2b2005}
+.guarda #frecce,.guarda .comandi,.guarda #avanti{display:none!important}.guarda #scena{cursor:default}.guarda #google{pointer-events:none}
