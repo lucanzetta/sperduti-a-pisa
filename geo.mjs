@@ -16,7 +16,7 @@ function dentro(lat, lon, p) {
 }
 export const comuneDi = (lat, lon, comuni) => comuni.find(c => c.poli.some(p => dentro(lat, lon, p)));
 // Metri entro i quali il punteggio scende a circa un terzo.
-export const SCALA = { pisa: 2000, dintorni: 4000 };
+export const SCALA = { centro: 400, pisa: 2000, dintorni: 4000 };
 export function punti(metri, zona) {
   return metri <= 25 ? 5000 : Math.round(5000 * Math.exp(-(metri - 25) / SCALA[zona]));
 }

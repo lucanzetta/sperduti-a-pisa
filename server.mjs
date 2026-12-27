@@ -11,6 +11,8 @@ const QUI = path.dirname(fileURLToPath(import.meta.url));
 const PORTA = +(process.env.PORT || 4321);
 const leggi = f => JSON.parse(fs.readFileSync(path.join(QUI, 'dati', f), 'utf8'));
 const COMUNI = leggi('comuni.json');
+// Il centro storico, grosso modo dentro le mura e fino alla stazione. Lo copre solo Street View.
+const CENTRO = { nome: 'Pisa centro', centro: [43.7165, 10.4010], poli: [[[10.3915, 43.7243], [10.4000, 43.7247], [10.4085, 43.7232], [10.4118, 43.7165], [10.4098, 43.7118], [10.4035, 43.7092], [10.3960, 43.7090], [10.3918, 43.7125], [10.3905, 43.7175]]] };
 const LUOGHI = leggi('luoghi.json');
 const fileChiave = path.join(QUI, 'chiave-google.txt');
 const CHIAVE = (process.env.GOOGLE_MAPS_KEY || (fs.existsSync(fileChiave) ? fs.readFileSync(fileChiave, 'utf8') : '')).trim();
@@ -51,11 +53,11 @@ function sorteggia(zona, usati) {
 }
 // Punti da proporre a Street View: metà attorno ai centri abitati, metà ovunque nel territorio.
 function candidati(zona, quanti) {
-  const cs = zona === 'pisa' ? COMUNI.filter(c => c.nome === 'Pisa') : COMUNI, out = [];
+  const cs = zona === 'centro' ? [CENTRO] : zona === 'pisa' ? COMUNI.filter(c => c.nome === 'Pisa') : COMUNI, out = [];
   while (out.length < quanti) {
     const c = zona === 'dintorni' && randomInt(100) < 35 ? COMUNI.find(c => c.nome === 'Pisa') : aCaso(cs);
     let lat, lon;
-    if (randomInt(2)) {
+    if (zona !== 'centro' && randomInt(2)) {
       const r = (c.nome === 'Pisa' ? 0.018 : 0.010) * Math.sqrt(Math.random()), a = Math.random() * 2 * Math.PI;
       lat = c.centro[0] + r * Math.sin(a); lon = c.centro[1] + r * Math.cos(a) / 0.72;
     } else {
@@ -177,7 +179,7 @@ const azioni = {
   crea(b) {
     if (stanze.size >= MAX_STANZE) throw new Errore(503, 'Troppe stanze aperte, riprova tra poco');
     nomePulito(b.nome);
-    const s = { codice: codiceNuovo(), fase: 'attesa', capo: null, giocatori: [], n: 0, svelati: [], programma: [], gettoni: new Map(), perIndice: new Map(), vivo: Date.now(), opz: { modo: b.solo ? 'uno' : 'tutti', zona: 'pisa', round: 5, tempo: b.solo ? 0 : 120, muovi: true, fonte: CHIAVE ? 'google' : 'libere' } };
+    const s = { codice: codiceNuovo(), fase: 'attesa', capo: null, giocatori: [], n: 0, svelati: [], programma: [], gettoni: new Map(), perIndice: new Map(), vivo: Date.now(), opz: { modo: b.solo ? 'uno' : 'tutti', zona: CHIAVE ? 'centro' : 'pisa', round: 5, tempo: b.solo ? 0 : 120, muovi: true, fonte: CHIAVE ? 'google' : 'libere' } };
     stanze.set(s.codice, s); return entra(s, b.nome);
   },
   entra(b) {
@@ -189,7 +191,8 @@ const soloCapo = f => (s, g, b) => { if (s.capo !== g.id) throw new Errore(403, 
 const inStanza = {
   opzioni: soloCapo((s, g, b) => {
     if (s.fase !== 'attesa') return;
-    s.opz = { modo: scegli(b.modo, ['tutti', 'uno'], s.opz.modo), zona: scegli(b.zona, ['pisa', 'dintorni'], s.opz.zona), round: scegli(b.round, [3, 5, 10], s.opz.round), tempo: scegli(b.tempo, [0, 30, 60, 120, 180, 300], s.opz.tempo), muovi: typeof b.muovi === 'boolean' ? b.muovi : s.opz.muovi, fonte: scegli(b.fonte, CHIAVE || PROVA_GOOGLE ? ['libere', 'google'] : ['libere'], s.opz.fonte) };
+    s.opz = { modo: scegli(b.modo, ['tutti', 'uno'], s.opz.modo), zona: scegli(b.zona, CHIAVE || PROVA_GOOGLE ? ['centro', 'pisa', 'dintorni'] : ['pisa', 'dintorni'], s.opz.zona), round: scegli(b.round, [3, 5, 10], s.opz.round), tempo: scegli(b.tempo, [0, 30, 60, 120, 180, 300], s.opz.tempo), muovi: typeof b.muovi === 'boolean' ? b.muovi : s.opz.muovi, fonte: scegli(b.fonte, CHIAVE || PROVA_GOOGLE ? ['libere', 'google'] : ['libere'], s.opz.fonte) };
+    if (s.opz.zona === 'centro' && s.opz.fonte !== 'google') { if (b.fonte === 'libere') s.opz.zona = 'pisa'; else s.opz.fonte = 'google'; }
     invia(s);
   }),
   inizia: soloCapo(s => { if (s.fase === 'attesa') inizia(s); }),
@@ -199,7 +202,7 @@ const inStanza = {
     for (const l of Array.isArray(b.luoghi) ? b.luoghi.slice(0, 60) : []) {
       if (typeof l?.pano !== 'string' || l.pano.length > 200) continue;
       const [lat, lon] = coordinate([l.lat, l.lon]), c = comuneDi(lat, lon, COMUNI);
-      if (!c || (s.opz.zona === 'pisa' && c.nome !== 'Pisa') || ok.some(o => distanza(o.lat, o.lon, lat, lon) < 150)) continue;
+      if (!c || (s.opz.zona === 'pisa' && c.nome !== 'Pisa') || (s.opz.zona === 'centro' && !comuneDi(lat, lon, [CENTRO])) || ok.some(o => distanza(o.lat, o.lon, lat, lon) < 150)) continue;
       ok.push({ pano: l.pano, lat, lon }); if (ok.length === s.opz.round) break;
     }
     if (ok.length < s.opz.round) return annullaRicerca(s);
@@ -255,7 +258,7 @@ const server = http.createServer(async (q, r) => {
     r.setHeader('X-Content-Type-Options', 'nosniff');
     if (p === '/salute') return json(r, 200, { ok: true });
     if (p === '/api/vetrina') { const l = LUOGHI[sorteggia('dintorni', [])]; return json(r, 200, { foto: indirizzoFoto(l.id), az: l.az, crediti: crediti(l) }); }
-    if (p === '/api/config') return json(r, 200, { chiave: CHIAVE, google: !!(CHIAVE || PROVA_GOOGLE), rete: process.env.RENDER ? [] : indirizziRete(), comuni: COMUNI.map(c => ({ nome: c.nome, poli: c.poli, libere: !!isolati[c.nome] })) });
+    if (p === '/api/config') return json(r, 200, { chiave: CHIAVE, google: !!(CHIAVE || PROVA_GOOGLE), centro: CENTRO, rete: process.env.RENDER ? [] : indirizziRete(), comuni: COMUNI.map(c => ({ nome: c.nome, poli: c.poli, libere: !!isolati[c.nome] })) });
     if (p === '/api/flusso') {
       const [s, g] = chi(u.searchParams.get('stanza'), u.searchParams.get('segreto'));
       r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });

@@ -58,7 +58,7 @@ function mostra() {
 }
 const OPZ = [
   ['modo', 'Chi gioca', [['tutti', 'Tutti contro tutti'], ['uno', 'Solo chi guida, gli altri guardano']]],
-  ['zona', 'Dove', [['pisa', 'Solo Pisa'], ['dintorni', 'Pisa e dintorni']]],
+  ['zona', 'Dove', [['centro', 'Pisa centro'], ['pisa', 'Tutto il comune di Pisa'], ['dintorni', 'Pisa e dintorni']]],
   ['round', 'Round', [[3, '3'], [5, '5'], [10, '10']]],
   ['tempo', 'Tempo per round', [[0, 'Senza limite'], [30, '30 secondi'], [60, '1 minuto'], [120, '2 minuti'], [180, '3 minuti'], [300, '5 minuti']]],
   ['muovi', 'Movimento', [[true, 'Ci si può muovere'], [false, 'Fermi sul posto']]],
@@ -74,7 +74,7 @@ function attesa() {
   $('listaAttesa').replaceChildren(...S.giocatori.map(g => { const l = el('li', g.online ? '' : 'assente'); l.append(pallino(g), g.nome + (g.id === S.capo ? ' (guida)' : g.guarda ? ' (guarda)' : '')); return l; }));
   $('opzioni').replaceChildren(...OPZ.filter(o => o[0] !== 'fonte' || S.google).map(([k, nome, vv]) => {
     const l = el('label', '', nome), s = el('select'); s.disabled = !capo();
-    vv.forEach(([v, t], i) => { const o = el('option', '', t); o.value = i; o.selected = S.opz[k] === v; s.append(o); });
+    vv.forEach(([v, t], i) => { if (v === 'centro' && !S.google) return; const o = el('option', '', t); o.value = i; o.selected = S.opz[k] === v; s.append(o); });
     s.onchange = () => prova(manda)('opzioni', { [k]: vv[s.value][0] }); l.append(s); return l;
   }));
   $('avviso').textContent = S.avviso || ''; $('inizia').hidden = !capo(); $('attendi').hidden = capo();
@@ -86,7 +86,7 @@ const TESSERE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', CRED = '© <a 
 function nuovaMappa(dove) { const m = L.map(dove, { zoomControl: false, zoomSnap: .5 }); L.tileLayer(TESSERE, { maxZoom: 19, attribution: CRED }).addTo(m); m.attributionControl.setPrefix(''); return m; }
 // Leaflet sposta i segni con "transform": la goccia ruotata sta quindi in un elemento interno.
 const goccia = (colore, vero) => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 31], html: `<div class="segno${vero ? ' vero' : ''}" style="${vero ? '' : 'background:' + colore}"></div>` });
-const inGioco = () => conf.comuni.filter(c => c.nome === 'Pisa' || S.opz.zona === 'dintorni' && (S.opz.fonte === 'google' || c.libere));
+const inGioco = () => S.opz.zona === 'centro' ? [conf.centro] : conf.comuni.filter(c => c.nome === 'Pisa' || S.opz.zona === 'dintorni' && (S.opz.fonte === 'google' || c.libere));
 const limiti = () => L.latLngBounds(inGioco().flatMap(c => c.poli.flat().map(p => [p[1], p[0]])));
 let mappa, mio, confine;
 function preparaMappa() {
@@ -251,7 +251,7 @@ async function cercaGoogle(cc) {
   try {
     await google(); const { StreetViewService, StreetViewSource } = await window.google.maps.importLibrary('streetView'), srv = new StreetViewService();
     for (let k = 0; k < cc.length && trovati.length < quanti + 4; k += 6) {
-      const rr = await Promise.allSettled(cc.slice(k, k + 6).map(([lat, lng]) => srv.getPanorama({ location: { lat, lng }, radius: 250, sources: [StreetViewSource?.OUTDOOR || 'outdoor'] })));
+      const rr = await Promise.allSettled(cc.slice(k, k + 6).map(([lat, lng]) => srv.getPanorama({ location: { lat, lng }, radius: S.opz.zona === 'centro' ? 60 : 250, sources: [StreetViewSource?.OUTDOOR || 'outdoor'] })));
       for (const r of rr) { const d = r.value?.data; if (d?.location?.latLng && d.links?.length && /Google/.test(d.copyright || '')) trovati.push({ pano: d.location.pano, lat: d.location.latLng.lat(), lon: d.location.latLng.lng() }); }
     }
   } catch (e) { console.warn('Street View:', e.message); }

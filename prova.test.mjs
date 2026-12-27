@@ -8,7 +8,7 @@ async function segui(g) {
   const c = new AbortController(), r = await fetch(`${B}/api/flusso?stanza=${g.codice}&segreto=${g.segreto}`, { signal: c.signal }); g.chiudi = () => c.abort();
   (async () => { let t = ''; try { for await (const x of r.body.pipeThrough(new TextDecoderStream())) { t += x; const p = t.split('\n\n'); t = p.pop(); for (const m of p) if (m.startsWith('event: sguardo')) g.sguardo = JSON.parse(m.split('data: ')[1]); else if (m.startsWith('data:')) g.s = JSON.parse(m.slice(5)); } } catch {} })();
 }
-test('punteggio', () => { assert.equal(punti(0, 'pisa'), 5000); assert.ok(punti(1000, 'pisa') > punti(3000, 'pisa')); assert.ok(punti(3000, 'dintorni') > punti(3000, 'pisa')); assert.ok(Math.abs(distanza(43.7230, 10.3966, 43.7086, 10.3985) - 1608) < 15); });
+test('punteggio', () => { assert.equal(punti(0, 'pisa'), 5000); assert.ok(punti(1000, 'pisa') > punti(3000, 'pisa')); assert.ok(punti(1000, 'centro') < punti(1000, 'pisa')); assert.ok(punti(3000, 'dintorni') > punti(3000, 'pisa')); assert.ok(Math.abs(distanza(43.7230, 10.3966, 43.7086, 10.3985) - 1608) < 15); });
 test('partita', async t => {
   const p = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '4377', GOOGLE_MAPS_KEY: '' } }); t.after(() => p.kill());
   for (let k = 0; k < 40 && !(await fetch(B + '/salute').catch(() => null)); k++) await pausa(250);
