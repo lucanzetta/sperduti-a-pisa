@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12433f">
+<title>Sperduti a Pisa</title>
+<link rel="icon" href="/icona.svg"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/stile.css">
+</head>
+<body data-fase="ingresso">
+<canvas id="vetrina" aria-hidden="true"></canvas>
+<main id="ingresso" class="schermo">
+  <small id="creditiVetrina"></small>
+  <div class="scheda">
+    <img src="/icona.svg" alt="" width="76" height="76">
+    <h1>Sperduti a Pisa</h1>
+    <p>Ti ritrovi in una strada qualsiasi. Girati, cammina e segna sulla mappa dove sei.</p>
+    <form id="formEntra">
+      <label>Il tuo nome<input id="nome" maxlength="18" autocomplete="nickname" required></label>
+      <button class="primo" type="submit" id="crea">Crea una stanza</button>
+      <div class="oppure">oppure entra in una stanza</div>
+      <div class="riga"><input id="codice" aria-label="Codice della stanza" placeholder="CODICE" maxlength="4" autocapitalize="characters" autocomplete="off"><button type="button" id="entra">Entra</button></div>
+    </form>
+  </div>
+</main>
+
+<main id="attesa" class="schermo">
+  <div class="scheda larga">
+    <div class="invito">
+      <div><h2>Stanza <span id="codiceStanza"></span></h2><p>Gli altri inquadrano il QR, oppure aprono questo indirizzo:</p><a id="indirizzo"></a><p id="notaRete"></p></div>
+      <canvas id="qr" aria-label="Codice QR per entrare"></canvas>
+    </div>
+    <h3>Giocatori</h3><ul id="listaAttesa" class="giocatori"></ul>
+    <h3>Partita</h3><div id="opzioni"></div>
+    <p id="avviso" role="alert"></p>
+    <button class="primo" id="inizia">Inizia la partita</button>
+    <p id="attendi">Aspetta che chi guida la stanza faccia partire la partita.</p>
+    <button class="piatto esci">Esci dalla stanza</button>
+  </div>
+</main>
+
+<main id="ricerca" class="schermo"><div class="scheda"><div class="giro"></div><h2>Cerco le strade…</h2><p>Scelgo i luoghi della partita.</p></div></main>
+
+<main id="gioco">
+  <div id="scena"><canvas id="tela"></canvas><div id="google"></div><div id="frecce"></div><div id="carico"><div class="giro"></div></div></div>
+  <header>
+    <div id="bussola" aria-hidden="true"><div id="nastro"></div></div>
+    <div id="numRound" class="targhetta"></div><div id="mieiPunti" class="targhetta"></div><div id="tempo" class="targhetta" role="timer"></div><div id="chiHaRisposto" class="targhetta"></div>
+  </header>
+  <div class="comandi"><button id="partenza" title="Torna al punto di partenza" aria-label="Torna al punto di partenza">⚑</button><button id="piu" aria-label="Avvicina">+</button><button id="meno" aria-label="Allontana">−</button></div>
+  <small id="crediti"></small>
+  <button id="apriMappa">Mappa</button>
+  <section id="minimappa"><button id="chiudiMappa" aria-label="Chiudi la mappa">✕</button><div id="mappa"></div><button class="primo" id="rispondi" disabled>Tocca la mappa per segnare il punto</button></section>
+  <button id="chiudiRound" class="piatto">Chiudi il round</button>
+</main>
+
+<main id="esito">
+  <div id="mappaEsito"></div>
+  <section id="pannello"><div id="testoEsito"></div><ol id="classifica"></ol><p id="creditiEsito"></p><div class="riga"><button class="primo" id="avanti"></button><button class="piatto esci">Esci</button></div></section>
+</main>
+<div id="messaggio" role="status"></div>
+<script src="/vendor/leaflet.js"></script><script src="/vendor/qr.js"></script><script type="module" src="/gioco.js"></script>
+</body></html>
